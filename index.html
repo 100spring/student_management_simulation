@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudentDB - Student Manager</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --menu-bg:#2d2d30; --menu-hover:#3e3e42; --toolbar-bg:#2d2d30;
+  --explorer-bg:#252526; --explorer-border:#3f3f46;
+  --editor-bg:#1e1e1e; --editor-line:#2a2d2e;
+  --tab-bg:#2d2d30; --tab-active:#1e1e1e; --tab-border:#007acc;
+  --border:#3f3f46; --text:#d4d4d4; --text-dim:#858585; --text-bright:#ffffff;
+  --accent:#007acc; --accent-green:#4ec9b0; --accent-yellow:#dcdcaa;
+  --accent-red:#f44747; --success:#4ec9b0;
+  --row-hover:#2a2d2e; --row-selected:#094771; --row-highlight:#1a3a5c;
+  --grid-header:#252526; --grid-border:#3f3f46;
+  --scrollbar:#424242; --scrollbar-hover:#686868;
+  --kw:#569cd6; --str:#ce9178; --num:#b5cea8; --cmt:#6a9955;
+}
+body { font-family:'Segoe UI',Tahoma,sans-serif; background:var(--editor-bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; font-size:13px; }
+::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-track{background:var(--editor-bg)} ::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:2px} ::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover)}
+
+/* MENU */
+.menubar{height:24px;background:var(--menu-bg);display:flex;align-items:center;border-bottom:1px solid #000;flex-shrink:0;user-select:none}
+.menu-item{padding:0 10px;height:100%;display:flex;align-items:center;font-size:12px;cursor:default;color:var(--text);white-space:nowrap;position:relative}
+.menu-item:hover{background:var(--menu-hover)}
+.menu-item.has-dropdown:hover .dropdown{display:block}
+.dropdown{display:none;position:absolute;top:100%;left:0;min-width:220px;background:#2d2d30;border:1px solid #454545;z-index:1000;box-shadow:4px 4px 10px rgba(0,0,0,.5)}
+.dropdown-item{padding:5px 20px 5px 28px;display:flex;justify-content:space-between;align-items:center;cursor:default;gap:40px}
+.dropdown-item:hover{background:var(--accent);color:#fff}
+.dropdown-item .sc{color:var(--text-dim);font-size:11px}
+.dropdown-item:hover .sc{color:rgba(255,255,255,.7)}
+.dropdown-sep{height:1px;background:#454545;margin:3px 0}
+
+/* TOOLBAR */
+.toolbar{height:30px;background:var(--toolbar-bg);display:flex;align-items:center;padding:0 4px;gap:2px;border-bottom:1px solid #000;flex-shrink:0}
+.toolbar-sep{width:1px;height:20px;background:#555;margin:0 3px}
+.tb-btn{height:24px;padding:0 8px;background:none;border:1px solid transparent;color:var(--text);cursor:pointer;font-size:12px;border-radius:2px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.tb-btn:hover{background:var(--menu-hover);border-color:#555}
+.tb-btn.execute{color:#4ec9b0;font-weight:600}
+.tb-btn.execute:hover{background:#1a3a30;border-color:#4ec9b0}
+.tb-btn.danger{color:#f44747}
+.tb-btn.danger:hover{background:#3a1a1a;border-color:#f44747}
+.tb-btn:disabled{opacity:.4;cursor:not-allowed}
+.db-sel{height:22px;background:var(--editor-bg);border:1px solid #555;color:var(--text);font-size:12px;padding:0 6px;border-radius:2px;min-width:150px}
+
+/* BODY */
+.body-layout{flex:1;display:flex;overflow:hidden}
+
+/* EXPLORER */
+.explorer{width:240px;background:var(--explorer-bg);border-right:1px solid var(--explorer-border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.explorer-title{height:26px;background:var(--menu-bg);display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--text-bright);font-weight:600;border-bottom:1px solid var(--border);flex-shrink:0;justify-content:space-between}
+.explorer-toolbar{height:24px;display:flex;align-items:center;padding:0 4px;gap:1px;border-bottom:1px solid var(--border);flex-shrink:0}
+.exp-btn{width:20px;height:20px;background:none;border:none;color:var(--text-dim);cursor:pointer;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:11px}
+.exp-btn:hover{background:var(--menu-hover);color:var(--text)}
+.explorer-tree{flex:1;overflow-y:auto;padding:4px 0}
+.tree-node{display:flex;align-items:center;height:22px;padding-right:8px;cursor:pointer;user-select:none}
+.tree-node:hover{background:var(--row-hover)}
+.tree-node.selected{background:var(--row-selected)}
+.tree-node .ei{width:16px;flex-shrink:0;font-size:8px;color:var(--text-dim);text-align:center}
+.tree-node .ni{width:18px;flex-shrink:0;font-size:13px}
+.tree-node .nl{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree-node.sys .nl{color:var(--text-dim)}
+.tree-node.idx .nl{color:#b5cea8;font-style:italic}
+
+/* MAIN */
+.main-area{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.tab-bar{height:28px;background:var(--tab-bg);display:flex;align-items:flex-end;border-bottom:1px solid #000;flex-shrink:0;overflow-x:auto}
+.tab{height:26px;padding:0 14px;display:flex;align-items:center;gap:7px;background:var(--tab-bg);border-right:1px solid #000;font-size:12px;color:var(--text-dim);cursor:pointer;white-space:nowrap;position:relative;flex-shrink:0}
+.tab:hover{background:var(--menu-hover);color:var(--text)}
+.tab.active{background:var(--tab-active);color:var(--text-bright)}
+.tab.active::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--tab-border)}
+
+/* EDITOR */
+.query-area{flex-shrink:0;background:var(--editor-bg);border-bottom:1px solid var(--border);display:flex;overflow:hidden;height:160px}
+.line-numbers{width:44px;background:var(--editor-bg);padding:8px 0;text-align:right;flex-shrink:0;overflow:hidden;border-right:1px solid #333}
+.line-num{height:19px;padding-right:8px;font-size:12px;font-family:'Consolas',monospace;color:var(--text-dim);line-height:19px}
+.editor-content{flex:1;overflow-y:auto;overflow-x:auto;padding:8px 0 8px 12px}
+.code-line{height:19px;line-height:19px;font-size:13px;font-family:'Consolas',monospace;white-space:pre}
+.code-line:hover{background:var(--editor-line)}
+.kw{color:var(--kw)} .str{color:var(--str)} .num{color:var(--num)} .cmt{color:var(--cmt)} .tbl{color:var(--accent-green)}
+
+/* SPLITTER */
+.splitter{height:5px;background:var(--border);cursor:ns-resize;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.splitter:hover{background:var(--accent)}
+.sp-dots{display:flex;gap:2px}
+.sp-dots span{width:3px;height:3px;background:var(--text-dim);border-radius:50%}
+
+/* RESULTS */
+.results-area{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.results-tabs{height:26px;background:var(--tab-bg);display:flex;align-items:flex-end;border-bottom:1px solid #000;flex-shrink:0}
+.rtab{height:24px;padding:0 14px;font-size:12px;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;border-right:1px solid #333;background:var(--tab-bg)}
+.rtab:hover{background:var(--menu-hover);color:var(--text)}
+.rtab.active{background:var(--editor-bg);color:var(--text)}
+.rtab .bc{background:var(--accent);color:#fff;font-size:10px;padding:1px 5px;border-radius:8px;margin-left:6px;min-width:18px;text-align:center}
+.results-body{flex:1;overflow:hidden}
+.result-pane{height:100%;overflow:auto;display:none}
+.result-pane.active{display:block}
+
+/* GRID */
+.results-grid{width:100%;border-collapse:collapse;font-family:'Consolas',monospace;font-size:12px}
+.results-grid th{background:var(--grid-header);color:var(--text);padding:3px 8px;border-right:1px solid var(--grid-border);border-bottom:2px solid var(--border);text-align:left;font-weight:normal;position:sticky;top:0;z-index:2;white-space:nowrap;user-select:none}
+.results-grid td{padding:2px 8px;border-right:1px solid rgba(63,63,70,.4);border-bottom:1px solid rgba(63,63,70,.3);white-space:nowrap;height:22px;vertical-align:middle}
+.results-grid tr:hover td{background:var(--row-hover)}
+.results-grid tr.selected td{background:var(--row-selected)}
+.results-grid tr.found td{background:var(--row-highlight)}
+.pk{color:var(--accent-yellow)} .num-cell{color:var(--num)}
+.action-btn{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:10px;padding:1px 5px}
+.action-btn:hover{color:#f44747}
+
+/* MESSAGES */
+.messages-pane{padding:10px;font-family:'Consolas',monospace;font-size:12px;overflow-y:auto;height:100%}
+.msg{padding:2px 0;line-height:18px}
+.msg.info{color:var(--text)} .msg.ok{color:var(--success)} .msg.err{color:var(--accent-red)}
+.msg.warn{color:#e5c07b} .msg.timing{color:var(--text-dim)} .msg.sep{color:var(--text-dim);border-top:1px solid var(--border);padding-top:6px;margin-top:6px}
+
+/* B-TREE */
+.btree-pane{padding:12px;height:100%;overflow:auto}
+.btree-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.btree-label{font-size:12px;color:var(--text-dim);font-family:'Consolas',monospace}
+.btree-tabs-inner{display:flex;gap:1px}
+.btree-tab-btn{padding:3px 12px;background:var(--tab-bg);border:1px solid var(--border);color:var(--text-dim);font-size:11px;cursor:pointer;font-family:'Consolas',monospace}
+.btree-tab-btn:hover{background:var(--menu-hover);color:var(--text)}
+.btree-tab-btn.active{background:var(--editor-bg);color:var(--accent-yellow);border-bottom-color:var(--editor-bg)}
+.btree-canvas{background:var(--editor-bg);border:1px solid var(--border);border-radius:2px;overflow:auto;min-height:180px}
+.inorder-line{margin-top:8px;padding:5px 10px;background:#252526;border:1px solid var(--border);font-family:'Consolas',monospace;font-size:11px;color:var(--text-dim)}
+.inorder-line .io-key{color:var(--accent-yellow)}
+.btree-stats{display:flex;gap:16px;margin-bottom:10px;font-family:'Consolas',monospace;font-size:11px;color:var(--text-dim)}
+.btree-stats span{color:var(--accent-green)}
+
+/* LOADING SPINNER */
+.spinner{display:inline-block;width:10px;height:10px;border:2px solid var(--text-dim);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* STATUS */
+.statusbar{height:22px;background:var(--accent);display:flex;align-items:center;padding:0 10px;gap:16px;flex-shrink:0}
+.status-item{font-size:11px;color:rgba(255,255,255,.9);display:flex;align-items:center;gap:4px}
+.status-sep{width:1px;height:14px;background:rgba(255,255,255,.3)}
+.status-right{margin-left:auto;display:flex;gap:16px;align-items:center}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:#4ec9b0}
+.conn-dot.err{background:#f44747}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#2d2d30;border:1px solid var(--border);min-width:400px;box-shadow:0 8px 32px rgba(0,0,0,.7)}
+.modal-title{background:var(--accent);color:#fff;padding:6px 14px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.modal-body{padding:20px}
+.modal-field{margin-bottom:12px}
+.modal-field label{display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.modal-field input,.modal-field select{width:100%;height:26px;background:var(--editor-bg);border:1px solid #555;color:var(--text);font-family:'Consolas',monospace;font-size:12px;padding:0 8px}
+.modal-field input:focus,.modal-field select:focus{outline:none;border-color:var(--accent)}
+.modal-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-footer{display:flex;justify-content:flex-end;gap:6px;padding:10px 20px;border-top:1px solid var(--border)}
+.modal-btn{height:26px;padding:0 18px;border:1px solid #555;background:var(--menu-bg);color:var(--text);font-size:12px;cursor:pointer}
+.modal-btn:hover{background:var(--menu-hover)}
+.modal-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.modal-btn.primary:hover{background:#0098ff}
+.modal-btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.modal-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* CTX MENU */
+.ctx-menu{position:fixed;background:#2d2d30;border:1px solid #555;z-index:1000;min-width:200px;box-shadow:4px 4px 10px rgba(0,0,0,.5);display:none}
+.ctx-menu.open{display:block}
+.ctx-item{padding:5px 20px;font-size:12px;cursor:default;display:flex;justify-content:space-between;gap:30px}
+.ctx-item:hover{background:var(--accent);color:#fff}
+.ctx-sep{height:1px;background:#555;margin:3px 0}
+</style>
+</head>
+<body>
+
+<!-- MENU BAR -->
+<div class="menubar">
+  <div class="menu-item has-dropdown">File<div class="dropdown">
+    <div class="dropdown-item" onclick="refreshAll()">Refresh <span class="sc">F5</span></div>
+    <div class="dropdown-sep"></div>
+    <div class="dropdown-item">Connect Object Explorer</div>
+  </div></div>
+  <div class="menu-item has-dropdown">Edit<div class="dropdown">
+    <div class="dropdown-item">Cut <span class="sc">Ctrl+X</span></div>
+    <div class="dropdown-item">Copy <span class="sc">Ctrl+C</span></div>
+  </div></div>
+  <div class="menu-item has-dropdown">View<div class="dropdown">
+    <div class="dropdown-item" onclick="toggleExplorer()">Object Explorer <span class="sc">F8</span></div>
+    <div class="dropdown-item">Query Results</div>
+  </div></div>
+  <div class="menu-item has-dropdown">Query<div class="dropdown">
+    <div class="dropdown-item" onclick="execSelectAll()">Execute <span class="sc">F5</span></div>
+    <div class="dropdown-item">Display Execution Plan</div>
+  </div></div>
+  <div class="menu-item has-dropdown">Tools<div class="dropdown">
+    <div class="dropdown-item" onclick="openModal('insert')">Insert Row</div>
+    <div class="dropdown-item" onclick="openModal('delete')">Delete Row</div>
+    <div class="dropdown-item" onclick="openModal('search')">Find Row</div>
+  </div></div>
+  <div class="menu-item has-dropdown">Help<div class="dropdown">
+    <div class="dropdown-item">About StudentDB</div>
+  </div></div>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <button class="tb-btn" onclick="refreshAll()">📄 Refresh</button>
+  <div class="toolbar-sep"></div>
+  <select class="db-sel"><option>StudentDB</option></select>
+  <div class="toolbar-sep"></div>
+  <button class="tb-btn execute" onclick="execSelectAll()">▶ Execute</button>
+  <div class="toolbar-sep"></div>
+  <button class="tb-btn" onclick="openModal('insert')">＋ Insert Row</button>
+  <button class="tb-btn danger" onclick="openModal('delete')">✕ Delete Row</button>
+  <div class="toolbar-sep"></div>
+  <button class="tb-btn" onclick="openModal('search')">🔍 Find</button>
+  <div class="toolbar-sep"></div>
+  <button class="tb-btn" onclick="execSelectAll()">SELECT *</button>
+  <button class="tb-btn" onclick="execShowIndex('id')">INDEX (MaSV)</button>
+  <button class="tb-btn" onclick="execShowIndex('name')">INDEX (HoTen)</button>
+</div>
+
+<!-- BODY -->
+<div class="body-layout">
+
+  <!-- OBJECT EXPLORER -->
+  <div class="explorer" id="explorer">
+    <div class="explorer-title"><span>Object Explorer</span><span style="font-size:10px;color:var(--text-dim)" id="conn-label">StudentDB (local)</span></div>
+    <div class="explorer-toolbar">
+      <button class="exp-btn" title="Refresh" onclick="refreshAll()">↻</button>
+      <button class="exp-btn" title="Filter">▼</button>
+    </div>
+    <div class="explorer-tree" id="explorer-tree"></div>
+  </div>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+    <div class="tab-bar">
+      <div class="tab active">📄 SQLQuery1.sql <span style="font-size:11px;margin-left:4px;color:var(--text-dim)">×</span></div>
+    </div>
+
+    <!-- QUERY EDITOR (read-only display) -->
+    <div class="query-area" id="query-area" style="height:160px;">
+      <div class="line-numbers" id="line-numbers"></div>
+      <div class="editor-content" id="editor-content"></div>
+    </div>
+
+    <!-- SPLITTER -->
+    <div class="splitter" onmousedown="startResize(event)">
+      <div class="sp-dots"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+
+    <!-- RESULTS AREA -->
+    <div class="results-area">
+      <div class="results-tabs">
+        <div class="rtab active" id="rtab-results" onclick="switchRTab('results')">Results <span class="bc" id="result-count">0</span></div>
+        <div class="rtab" id="rtab-messages" onclick="switchRTab('messages')">Messages</div>
+        <div class="rtab" id="rtab-btree" onclick="switchRTab('btree')">B-Tree Index</div>
+      </div>
+      <div class="results-body">
+        <div class="result-pane active" id="pane-results">
+          <table class="results-grid"><thead id="results-head"></thead><tbody id="results-body"></tbody></table>
+        </div>
+        <div class="result-pane" id="pane-messages">
+          <div class="messages-pane" id="messages-pane"></div>
+        </div>
+        <div class="result-pane" id="pane-btree">
+          <div class="btree-pane">
+            <div class="btree-header">
+              <span class="btree-label">-- B-Tree Index Visualization (Order 3 / t=2)</span>
+              <div class="btree-tabs-inner">
+                <button class="btree-tab-btn active" id="btab-id" onclick="switchBTab('id')">IX_SinhVien_MaSV</button>
+                <button class="btree-tab-btn" id="btab-name" onclick="switchBTab('name')">IX_SinhVien_HoTen</button>
+              </div>
+            </div>
+            <div class="btree-stats" id="btree-stats">Nodes: <span id="bst-nodes">—</span> &nbsp;|&nbsp; Height: <span id="bst-height">—</span></div>
+            <div id="btree-canvas-id"  class="btree-canvas"><svg id="btree-svg-id"  style="display:block"></svg></div>
+            <div id="btree-canvas-name" class="btree-canvas" style="display:none"><svg id="btree-svg-name" style="display:block"></svg></div>
+            <div class="inorder-line" id="inorder-display">-- Inorder: (empty)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="status-item"><div class="conn-dot" id="conn-dot"></div> <span id="conn-status">Connecting...</span></div>
+  <div class="status-sep"></div>
+  <div class="status-item">StudentDB (local)</div>
+  <div class="status-sep"></div>
+  <div class="status-item">dbo.SinhVien</div>
+  <div class="status-right">
+    <div class="status-item" id="st-rows">0 rows</div>
+    <div class="status-sep"></div>
+    <div class="status-item" id="st-time">00:00:00</div>
+    <div class="status-sep"></div>
+    <div class="status-item" id="st-pos">Ready</div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-insert">
+  <div class="modal">
+    <div class="modal-title">Insert Row — dbo.SinhVien <span onclick="closeModal('insert')" style="cursor:pointer">✕</span></div>
+    <div class="modal-body">
+      <div class="modal-field"><label>MaSV (PK)</label><input id="i-id" placeholder="VD: SV006"></div>
+      <div class="modal-row">
+        <div class="modal-field"><label>Ho</label><input id="i-last" placeholder="Nguyen Van"></div>
+        <div class="modal-field"><label>Ten</label><input id="i-first" placeholder="An"></div>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field"><label>GioiTinh</label>
+          <select id="i-gender"><option value="Nam">Nam</option><option value="Nu">Nu</option></select>
+        </div>
+        <div class="modal-field"><label>NamSinh</label><input id="i-year" type="number" placeholder="2003"></div>
+      </div>
+      <div class="modal-field"><label>Lop</label><input id="i-class" placeholder="CNTT01"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="closeModal('insert')">Cancel</button>
+      <button class="modal-btn primary" id="btn-insert-ok" onclick="doInsert()">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <div class="modal-title">Delete Row — dbo.SinhVien <span onclick="closeModal('delete')" style="cursor:pointer">✕</span></div>
+    <div class="modal-body">
+      <div class="modal-field"><label>MaSV</label><input id="d-id" placeholder="VD: SV002"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="closeModal('delete')">Cancel</button>
+      <button class="modal-btn danger" id="btn-delete-ok" onclick="doDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-search">
+  <div class="modal">
+    <div class="modal-title">Find — dbo.SinhVien <span onclick="closeModal('search')" style="cursor:pointer">✕</span></div>
+    <div class="modal-body">
+      <div class="modal-field"><label>Search by</label>
+        <select id="s-by" onchange="updateSearchForm()">
+          <option value="id">MaSV  →  IX_SinhVien_MaSV</option>
+          <option value="name">HoTen  →  IX_SinhVien_HoTen</option>
+        </select>
+      </div>
+      <div class="modal-field" id="s-id-f"><label>MaSV</label><input id="s-id" placeholder="VD: SV003"></div>
+      <div class="modal-field" id="s-name-f" style="display:none"><label>HoTen</label><input id="s-name" placeholder="VD: Le Van Cuong"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="closeModal('search')">Cancel</button>
+      <button class="modal-btn primary" id="btn-search-ok" onclick="doSearch()">Find</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-item" onclick="ctxAct('select')">Select Top 1000 Rows</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxAct('idx-id')">Script Index (MaSV)</div>
+  <div class="ctx-item" onclick="ctxAct('idx-name')">Script Index (HoTen)</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxAct('insert')">New Row...</div>
+  <div class="ctx-item" onclick="ctxAct('del-sel')">Delete Selected Row</div>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let highlightId = null;
+let selectedRow = null;
+let currentBTab = 'id';
+let messages = [];
+let lastData = { data:[], index_id:{}, index_name:{} };
+
+//  API CALLS 
+async function api(method, path, body=null){
+  const opts = { method, headers:{'Content-Type':'application/json'} };
+  if(body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + path, opts);
+  return r.json();
+}
+
+async function fetchAll(){
+  try {
+    const res = await api('GET', '/students');
+    lastData = res;
+    return res;
+  } catch(e) {
+    setConnErr(); throw e;
+  }
+}
+
+// INIT
+async function init(){
+  setStatus('Connecting...');
+  try {
+    const res = await fetchAll();
+    setConnOk();
+    renderTable(res.data, null);
+    renderExplorer(res.data.length);
+    renderBtree('id', res.index_id);
+    renderBtree('name', res.index_name);
+    updateStats(res.data.length);
+    buildEditor(['SELECT * FROM dbo.SinhVien','ORDER BY MaSV ASC;']);
+    addMsg(`-- Connected to StudentDB (local)`,'info');
+    addMsg(`(${res.total} rows loaded into dbo.SinhVien)`,'ok');
+  } catch(e) {
+    addMsg('Error: Cannot connect to server. Make sure app.py is running on port 5000.','err');
+  }
+}
+
+async function refreshAll(){
+  const res = await fetchAll();
+  renderTable(res.data, highlightId);
+  renderExplorer(res.data.length);
+  renderBtree(currentBTab, currentBTab==='id' ? res.index_id : res.index_name);
+  updateStats(res.data.length);
+}
+
+// ACTIONS 
+async function doInsert(){
+  const id    = document.getElementById('i-id').value.trim();
+  const last  = document.getElementById('i-last').value.trim();
+  const first = document.getElementById('i-first').value.trim();
+  const gender= document.getElementById('i-gender').value;
+  const year  = document.getElementById('i-year').value.trim();
+  const cls   = document.getElementById('i-class').value.trim();
+
+  setLoading('btn-insert-ok', true);
+  buildEditor([`INSERT INTO dbo.SinhVien (MaSV, Ho, Ten, GioiTinh, NamSinh, Lop)`,`VALUES ('${id}', '${last}', '${first}', '${gender}', ${year}, '${cls}');`]);
+
+  try {
+    const res = await api('POST', '/students', {id,last,first,gender,year,cls});
+    addMsg(res.message, res.ok ? 'ok' : 'err');
+    if(res.timing) addMsg(res.timing, 'timing');
+    if(res.ok){
+      highlightId = id;
+      lastData.index_id   = res.index_id;
+      lastData.index_name = res.index_name;
+      await refreshAll();
+      closeModal('insert');
+      switchRTab('results');
+      ['i-id','i-last','i-first','i-year','i-class'].forEach(x=>document.getElementById(x).value='');
+    }
+  } catch(e){ addMsg('Error: Server unreachable.','err'); }
+  setLoading('btn-insert-ok', false);
+}
+
+async function doDelete(){
+  const id = document.getElementById('d-id').value.trim();
+  if(!id){ addMsg('Error: MaSV is required.','err'); return; }
+
+  setLoading('btn-delete-ok', true);
+  buildEditor([`DELETE FROM dbo.SinhVien WHERE MaSV = '${id}';`]);
+
+  try {
+    const res = await api('DELETE', `/students/${id}`);
+    addMsg(res.message, res.ok ? 'ok' : 'err');
+    if(res.timing) addMsg(res.timing, 'timing');
+    if(res.ok){
+      highlightId = null; selectedRow = null;
+      lastData.index_id   = res.index_id;
+      lastData.index_name = res.index_name;
+      await refreshAll();
+      closeModal('delete');
+      switchRTab('results');
+      document.getElementById('d-id').value = '';
+    }
+  } catch(e){ addMsg('Error: Server unreachable.','err'); }
+  setLoading('btn-delete-ok', false);
+}
+
+async function doSearch(){
+  const by   = document.getElementById('s-by').value;
+  const q    = by==='id' ? document.getElementById('s-id').value.trim() : document.getElementById('s-name').value.trim();
+  const idx  = by==='id' ? 'IX_SinhVien_MaSV' : 'IX_SinhVien_HoTen';
+
+  setLoading('btn-search-ok', true);
+  buildEditor([`SELECT * FROM dbo.SinhVien WITH (INDEX(${idx}))`,`WHERE ${by==='id'?'MaSV':'HoTen'} = '${q}';`]);
+
+  try {
+    const res = await api('GET', `/students/search?by=${by}&q=${encodeURIComponent(q)}`);
+    addMsg(res.message, res.ok ? 'ok' : 'warn');
+    if(res.timing) addMsg(res.timing, 'timing');
+    highlightId = res.ok ? res.data.id : null;
+    await refreshAll();
+    closeModal('search');
+    switchRTab('results');
+  } catch(e){ addMsg('Error: Server unreachable.','err'); }
+  setLoading('btn-search-ok', false);
+}
+
+async function execSelectAll(){
+  buildEditor(['SELECT * FROM dbo.SinhVien','ORDER BY MaSV ASC;']);
+  highlightId = null;
+  addMsg('-- Executing query...','sep');
+  const res = await fetchAll();
+  renderTable(res.data, null);
+  addMsg(`(${res.total} rows affected)`,'ok');
+  switchRTab('results');
+  updateStats(res.data.length);
+}
+
+async function execShowIndex(which){
+  const name = which==='id'?'IX_SinhVien_MaSV':'IX_SinhVien_HoTen';
+  buildEditor([`-- B-Tree Index Structure`,`-- Index: ${name}`,`SELECT key_value, index_level`,`FROM sys.dm_db_index_physical_stats`,`WHERE index_name = '${name}';`]);
+  const res = await api('GET', `/index/${which}`);
+  renderBtree(which, res);
+  switchBTab(which);
+  switchRTab('btree');
+}
+
+// RENDER TABLE
+function renderTable(rows, hlId){
+  const head = document.getElementById('results-head');
+  const tbody = document.getElementById('results-body');
+  const cols = ['MaSV','Ho','Ten','GioiTinh','NamSinh','Lop'];
+  head.innerHTML = `<tr>${cols.map(c=>`<th>${c}</th>`).join('')}<th></th></tr>`;
+  if(!rows||!rows.length){
+    tbody.innerHTML=`<tr><td colspan="7" style="color:var(--text-dim);font-style:italic;padding:8px;">(0 rows)</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.sort((a,b)=>a.id.localeCompare(b.id)).map(sv=>{
+    const hl = sv.id===hlId?' found':'';
+    const sel= sv.id===selectedRow?' selected':'';
+    return `<tr class="${hl}${sel}" onclick="selRow('${sv.id}')" oncontextmenu="rowCtx(event,'${sv.id}')">
+      <td class="pk">${sv.id}</td>
+      <td>${sv.last}</td>
+      <td>${sv.first}</td>
+      <td>${sv.gender}</td>
+      <td class="num-cell">${sv.year}</td>
+      <td>${sv.cls}</td>
+      <td><button class="action-btn" onclick="quickDel('${sv.id}')" title="Delete">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// RENDER B-TREE 
+function renderBtree(which, indexData){
+  if(!indexData||!indexData.tree) return;
+  const svgEl = document.getElementById(`btree-svg-${which}`);
+  const NW=120, NH=32, VG=60, HG=10;
+  const treeData = indexData.tree;
+
+  let nodes=[];
+  function layout(node, depth){
+    if(!node||!node.keys||!node.keys.length) return{w:NW};
+    const id=nodes.length; nodes.push({node,depth,x:0,y:depth*(NH+VG)});
+    let childData=[],totalW=0;
+    if(!node.leaf){for(const ch of node.children){const d=layout(ch,depth+1);childData.push(d);totalW+=d.w+HG;}totalW-=HG;}
+    const w=Math.max(NW,totalW);
+    return{id,w,childData};
+  }
+  nodes=[];
+  const rl=layout(treeData,0);
+
+  function assignX(node,lay,sx){
+    if(!node||!node.keys||!node.keys.length) return;
+    const e=nodes.find(n=>n.node===node); if(!e)return;
+    e.x=sx+lay.w/2-NW/2;
+    if(!node.leaf&&lay.childData){let cx=sx;for(let i=0;i<node.children.length;i++){assignX(node.children[i],lay.childData[i],cx);cx+=lay.childData[i].w+HG;}}
+  }
+  assignX(treeData,rl,0);
+
+  if(!nodes.length||!nodes[0].node.keys.length){
+    svgEl.innerHTML=`<text x="20" y="30" fill="#858585" font-family="Consolas" font-size="12">(empty index)</text>`;
+    svgEl.setAttribute('width',200);svgEl.setAttribute('height',50);
+  } else {
+    const svgW=rl.w+60,maxD=Math.max(...nodes.map(n=>n.depth));
+    const svgH=(maxD+1)*(NH+VG)+30;
+    let edges='',nds='';
+    for(const {node,x,y} of nodes){
+      const cx=x+NW/2,cy=y+NH/2;
+      if(!node.leaf){
+        node.children.forEach(ch=>{
+          const ce=nodes.find(n=>n.node===ch);
+          if(ce){edges+=`<line x1="${cx}" y1="${y+NH}" x2="${ce.x+NW/2}" y2="${ce.y}" stroke="#3f3f46" stroke-width="1"/>`;
+          edges+=`<circle cx="${ce.x+NW/2}" cy="${ce.y}" r="3" fill="#3f3f46"/>`;}
+        });
+      }
+      const isHL=node.keys.some(kv=>kv.k===highlightId||kv.v===highlightId);
+      nds+=`<g>
+        <rect x="${x}" y="${y}" width="${NW}" height="${NH}" fill="${isHL?'#1a3a1a':'#252526'}" stroke="${isHL?'#4ec9b0':'#007acc'}" stroke-width="${isHL?2:1}"/>`;
+      const kw2=NW/node.keys.length;
+      node.keys.forEach((kv,ki)=>{
+        const kx=x+ki*kw2+kw2/2,ky=y+NH/2;
+        const lbl=kv.k.length>12?kv.k.substring(0,11)+'…':kv.k;
+        nds+=`<text x="${kx}" y="${ky+5}" text-anchor="middle" font-family="Consolas,monospace" font-size="11" fill="${isHL?'#4ec9b0':'#dcdcaa'}">${lbl}</text>`;
+        if(ki<node.keys.length-1)nds+=`<line x1="${x+ki*kw2+kw2}" y1="${y+4}" x2="${x+ki*kw2+kw2}" y2="${y+NH-4}" stroke="#007acc" stroke-width="0.5" opacity="0.5"/>`;
+      });
+      nds+=`</g>`;
+    }
+    svgEl.innerHTML=`<g transform="translate(20,16)">${edges}${nds}</g>`;
+    svgEl.setAttribute('viewBox',`0 0 ${svgW} ${svgH}`);
+    svgEl.setAttribute('width',svgW); svgEl.setAttribute('height',svgH);
+  }
+
+  if(which===currentBTab){
+    const io = indexData.inorder||[];
+    document.getElementById('inorder-display').innerHTML=`-- Inorder: ${io.length?io.map(k=>`<span class="io-key">'${k}'</span>`).join(', '):'(empty)'}`;
+    document.getElementById('bst-nodes').textContent = indexData.nodes||0;
+    document.getElementById('bst-height').textContent= indexData.height||0;
+  }
+}
+
+// OBJECT EXPLORER
+function renderExplorer(rowCount){
+  const cols=['MaSV (PK)','Ho','Ten','GioiTinh','NamSinh','Lop'];
+  const colIcons=['🔑','📝','📝','🔤','🔢','🔤'];
+  document.getElementById('explorer-tree').innerHTML=`
+    ${en(0,'🖥️','localhost (SQL Server 16.0)',true)}
+    ${en(1,'📁','Databases',true)}
+    ${en(2,'🗄️','StudentDB',true)}
+    ${en(3,'📋','Tables',true)}
+    ${en(4,'📊',`dbo.SinhVien <span style="color:var(--text-dim);font-size:11px">(${rowCount} rows)</span>`,true)}
+    ${en(5,'📌','Columns',true)}
+    ${cols.map((c,i)=>en(6,colIcons[i],c,false)).join('')}
+    ${en(5,'🗂️','Indexes',true)}
+    ${en(6,'⚡','IX_SinhVien_MaSV (B-Tree, Clustered)',false,'idx')}
+    ${en(6,'⚡','IX_SinhVien_HoTen (B-Tree, Non-Clustered)',false,'idx')}
+    ${en(5,'⚙️','Constraints',true)}
+    ${en(6,'🔑','PK_SinhVien (MaSV)',false)}
+    ${en(3,'🔧','Programmability',true)}
+    ${en(1,'⚙️','Server Objects',true,'sys')}`;
+}
+
+function en(indent,icon,label,exp=false,cls=''){
+  return `<div class="tree-node ${cls}" style="padding-left:${indent*12+4}px" onclick="this.querySelector('.ei').textContent=this.querySelector('.ei').textContent==='▶'?'▼':'▶';this.classList.toggle('selected')">
+    <span class="ei">${exp?'▶':''}</span><span class="ni">${icon}</span><span class="nl">${label}</span>
+  </div>`;
+}
+
+// EDITOR
+function buildEditor(lines){
+  const ec=document.getElementById('editor-content');
+  const ln=document.getElementById('line-numbers');
+  ln.innerHTML=lines.map((_,i)=>`<div class="line-num">${i+1}</div>`).join('');
+  ec.innerHTML=lines.map(line=>{
+    let h=line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/\b(SELECT|FROM|WHERE|INSERT|INTO|VALUES|DELETE|UPDATE|SET|ORDER|BY|ASC|DESC|WITH|INDEX|TOP|GROUP|HAVING|AS|AND|OR|NOT|NULL|IS|IN|DISTINCT|CREATE|TABLE|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|ON)\b/g,`<span class="kw">$1</span>`)
+      .replace(/(--[^\n]*)/g,`<span class="cmt">$1</span>`)
+      .replace(/'([^']*)'/g,`<span class="str">'$1'</span>`)
+      .replace(/\b(\d+)\b/g,`<span class="num">$1</span>`)
+      .replace(/\b(dbo\.[A-Za-z_]+|sys\.[A-Za-z_]+)\b/g,`<span class="tbl">$1</span>`);
+    return `<div class="code-line">${h}</div>`;
+  }).join('');
+}
+
+// MESSAGES
+function addMsg(text,type='info'){
+  messages.push({text,type});
+  const el=document.getElementById('messages-pane');
+  el.innerHTML=messages.map(m=>`<div class="msg ${m.type}">${m.text}</div>`).join('');
+  el.scrollTop=el.scrollHeight;
+  switchRTab('messages');
+}
+
+// UI HELPERS
+function switchRTab(tab){
+  ['results','messages','btree'].forEach(t=>{
+    document.getElementById(`rtab-${t}`).classList.toggle('active',t===tab);
+    document.getElementById(`pane-${t}`).classList.toggle('active',t===tab);
+  });
+}
+
+function switchBTab(which){
+  currentBTab=which;
+  document.getElementById('btab-id').classList.toggle('active',which==='id');
+  document.getElementById('btab-name').classList.toggle('active',which==='name');
+  document.getElementById('btree-canvas-id').style.display=which==='id'?'':'none';
+  document.getElementById('btree-canvas-name').style.display=which==='name'?'':'none';
+  const idxData = which==='id'?lastData.index_id:lastData.index_name;
+  if(idxData) renderBtree(which, idxData);
+}
+
+function updateSearchForm(){
+  const by=document.getElementById('s-by').value;
+  document.getElementById('s-id-f').style.display=by==='id'?'':'none';
+  document.getElementById('s-name-f').style.display=by==='name'?'':'none';
+}
+
+function updateStats(total){
+  document.getElementById('st-rows').textContent=`${total} rows`;
+  document.getElementById('result-count').textContent=total;
+}
+
+function openModal(id){ document.getElementById(`modal-${id}`).classList.add('open'); }
+function closeModal(id){ document.getElementById(`modal-${id}`).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
+
+let ctxRowId=null;
+function rowCtx(e,id){ e.preventDefault(); ctxRowId=id; const m=document.getElementById('ctx-menu'); m.style.left=e.clientX+'px'; m.style.top=e.clientY+'px'; m.classList.add('open'); }
+document.addEventListener('click',()=>document.getElementById('ctx-menu').classList.remove('open'));
+function ctxAct(a){
+  if(a==='select') execSelectAll();
+  else if(a==='insert') openModal('insert');
+  else if(a==='del-sel'&&ctxRowId){ document.getElementById('d-id').value=ctxRowId; doDelete(); }
+  else if(a==='idx-id') execShowIndex('id');
+  else if(a==='idx-name') execShowIndex('name');
+}
+
+function selRow(id){ selectedRow=id; renderTable(lastData.data||[], highlightId); }
+function quickDel(id){ document.getElementById('d-id').value=id; closeModal('insert'); doDelete(); }
+function toggleExplorer(){ const e=document.getElementById('explorer'); e.style.display=e.style.display==='none'?'':'none'; }
+
+function setConnOk(){ document.getElementById('conn-dot').className='conn-dot'; document.getElementById('conn-status').textContent='Connected'; document.getElementById('st-pos').textContent='Ready'; }
+function setConnErr(){ document.getElementById('conn-dot').className='conn-dot err'; document.getElementById('conn-status').textContent='Disconnected'; }
+function setStatus(msg){ document.getElementById('st-pos').textContent=msg; }
+function setLoading(btnId,loading){ const b=document.getElementById(btnId); if(b) b.disabled=loading; }
+
+// SPLITTER
+let resizing=false,resY=0,resH=0;
+function startResize(e){ resizing=true;resY=e.clientY;resH=document.getElementById('query-area').offsetHeight; document.addEventListener('mousemove',onRes); document.addEventListener('mouseup',stopRes); }
+function onRes(e){ if(!resizing)return; document.getElementById('query-area').style.height=Math.max(60,Math.min(400,resH+(e.clientY-resY)))+'px'; }
+function stopRes(){ resizing=false; document.removeEventListener('mousemove',onRes); document.removeEventListener('mouseup',stopRes); }
+
+// Enter keys
+['i-class','i-year'].forEach(id=>document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter')doInsert();}));
+document.getElementById('d-id').addEventListener('keydown',e=>{if(e.key==='Enter')doDelete();});
+document.getElementById('s-id').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+document.getElementById('s-name').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+init();
+</script>
+</body>
+</html>
